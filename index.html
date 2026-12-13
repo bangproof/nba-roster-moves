@@ -112,7 +112,7 @@ const NS='http://www.w3.org/2000/svg';
 const $=id=>document.getElementById(id);
 const svg=$('viz'),tip=$('tip'),sel=$('season'),q=$('q'),sugg=$('sugg'),box=$('box'),stats=$('stats');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let DATA,HEADS={},PL={},hl=null,year,iso=[],view=null,base=null,geo=null;
+let DATA,HEADS={},PL={},hl=null,tipOff=false,year,iso=[],view=null,base=null,geo=null;
 const store={get(k){try{return JSON.parse(localStorage.getItem('nbamoves:'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('nbamoves:'+k,JSON.stringify(v))}catch(e){}}};
 
 const fold=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -275,7 +275,7 @@ function hover(e){
 }
 function mark(id){clearHi();svg.classList.add('dim');svg.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach(x=>x.classList.add('on'))}
 function pin(){
-  clearHi();tip.style.display='none';
+  clearHi();tip.style.display='none';if(tipOff)return;
   const n=hl&&svg.querySelector(`.node[data-k="c"][data-id="${CSS.escape(hl)}"]`);if(!n)return;
   const r=n.getBoundingClientRect();showTip(hl,r.right,r.top+r.height/2);
 }
@@ -304,8 +304,12 @@ function history(id){
 }
 function click(e){
   const b=e.target.closest('[data-team]');if(b){toggle(b.dataset.team);return}
-  const n=e.target.closest('.node');if(n){hover(e)}
+  const n=e.target.closest('.node');
+  if(n){if(n.dataset.id==hl)tipOff=false;hover(e)}else closeTip();
 }
+function closeTip(){if(!hl||tipOff)return;tipOff=true;pin()}
+document.addEventListener('click',e=>{if(!svg.contains(e.target)&&!e.target.closest('.search'))closeTip()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!e.target.matches('input'))closeTip()});
 
 // search
 const all=Object.keys(TEAMS);let hi=0,matches=[];
@@ -317,7 +321,7 @@ function chips(){
   store.set('iso',iso);
 }
 function pick(id){
-  hl=id;
+  hl=id;tipOff=false;
   if(id){const e=PL[id],y=e.ys[e.ys.length-1],p=DATA.seasons[y].players.find(x=>x.id==id);iso=[p.t];chips();setYear(y);view=base.slice();applyView();pin()}
   else{chips();pin()}
 }
