@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NBA roster moves</title>
+<meta name="claude:search" content="An interactive circle of every NBA team's rotation players for a chosen season, with arrows from the team each player was on the season before. Western teams sit on the left, Eastern teams on the right, each player shown by headshot with initial, last name, position and number. Pick a season and search for teams to isolate their arrivals and departures, like a chord diagram of player movement.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#e2e2e2,#2a2a2a);--panel:light-dark(#f4f4f4,#1a1a1a);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{border-top:6px solid var(--ink);padding:12px max(16px,2vw) 10px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:end;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:14px;margin:2px 0 0}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px}
+button{min-width:44px;cursor:pointer;padding:0 12px;font-weight:700}
+button:hover{border-color:var(--ink)}
+select{padding:0 10px;font-weight:700;font-stretch:112%;font-size:18px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.search{position:relative;flex:1 1 300px;max-width:520px}
+.box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 6px;min-height:44px}
+.box:focus-within{border-color:var(--ink)}
+.box input{border:0;background:none;min-height:34px;flex:1 1 140px;padding:0 4px;outline:none}
+.chip{display:inline-flex;align-items:center;gap:4px;color:#fff;border-radius:6px;padding:2px 4px 2px 9px;font-size:14px;font-weight:700;min-height:32px;border:0}
+.chip b{font-weight:400;font-size:18px;line-height:1;padding:0 5px;cursor:pointer}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003;z-index:5;max-height:320px;overflow:auto;display:none}
+.sugg div{padding:10px 12px;display:flex;gap:10px;align-items:center;cursor:pointer}
+.sugg div[aria-selected=true],.sugg div:hover{background:var(--panel)}
+.sw{width:14px;height:14px;border-radius:50%;flex:none}
+.stats{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.stats strong{font-size:28px;color:var(--ink);font-weight:800;font-stretch:112%;margin-right:4px}
+main{position:relative;flex:1;min-height:0}
+svg#viz{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}
+svg#viz.drag{cursor:grabbing}
+.zoom{position:absolute;right:max(16px,2vw);bottom:16px;display:flex;flex-direction:column;gap:6px}
+.zoom button{background:var(--bg)}
+.key{position:absolute;left:max(16px,2vw);bottom:16px;font-size:13px;color:var(--mute);max-width:340px;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:6px 8px;border-radius:8px}
+.key svg{vertical-align:middle}
+#tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 24px #0003;border-radius:10px;padding:10px 12px;font-size:14px;display:none;z-index:6;max-width:260px}
+#tip h3{margin:0 0 2px;font-size:17px;font-stretch:112%}
+#tip p{margin:2px 0}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
+.side{font-weight:800;font-stretch:125%;fill:var(--mute);opacity:.35}
+.lbl text{fill:var(--ink)}
+.lbl .ps{fill:var(--mute)}
+svg[data-lbl=off] .lbl{display:none}
+.band text{fill:#fff;font-weight:800;font-stretch:112%;pointer-events:none}
+.band path{cursor:pointer}
+.node{cursor:pointer}
+.dim .node,.dim .arr,.dim .lbl{opacity:.12}
+.dim .on{opacity:1!important}
+.dim .ghost.on{opacity:.5!important}
+.ghost{opacity:.5}
+@media(max-width:640px){.key{display:none}.stats strong{font-size:22px}}
+@media(prefers-reduced-motion:no-preference){.node,.arr{transition:opacity .15s}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>NBA roster moves</h1>
+    <p class="sub">Rotation players this season, with an arrow from last season's team</p>
+  </div>
+  <div class="ctl">
+    <button id="prev" aria-label="Previous season">‹</button>
+    <select id="season" aria-label="Season"></select>
+    <button id="next" aria-label="Next season">›</button>
+  </div>
+  <div class="search">
+    <div class="box" id="box"><input id="q" type="search" placeholder="Isolate teams: type Lakers, BOS, Miami…" autocomplete="off" aria-label="Search teams"></div>
+    <div class="sugg" id="sugg" role="listbox"></div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<main id="main">
+  <svg id="viz" role="img" aria-label="Circle of NBA rotation players by team with arrows from last season's team"></svg>
+  <div id="load">Loading players…</div>
+  <div class="key"><svg width="44" height="18" viewBox="0 0 44 18"><circle cx="9" cy="9" r="7" fill="#999" opacity=".5"/><path d="M17 9H36" stroke="currentColor" stroke-width="2"/><path d="M35 4l7 5-7 5z" fill="currentColor"/></svg> Gray ghost = last season's team. Data: Basketball-Reference; photos: NBA.com. Rotation = 18+ minutes a game in 35%+ of games, up to 10 per team. Search or click a team band to see names; hover a face for details.</div>
+  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zr" aria-label="Reset view">⟲</button></div>
+  <div id="tip"></div>
+</main>
+<script>
+{
+const TEAMS={
+ATL:['Atlanta','Hawks','ATL','#E03A3E',33.76,'E'],BOS:['Boston','Celtics','BOS','#007A33',42.37,'E'],BRK:['Brooklyn','Nets','BKN','#2B2B2B',40.68,'E'],
+CHO:['Charlotte','Hornets','CHA','#00788C',35.23,'E'],CHI:['Chicago','Bulls','CHI','#CE1141',41.88,'E'],CLE:['Cleveland','Cavaliers','CLE','#860038',41.50,'E'],
+DAL:['Dallas','Mavericks','DAL','#00538C',32.79,'W'],DEN:['Denver','Nuggets','DEN','#0E2240',39.75,'W'],DET:['Detroit','Pistons','DET','#C8102E',42.34,'E'],
+GSW:['Golden State','Warriors','GSW','#1D428A',37.77,'W'],HOU:['Houston','Rockets','HOU','#CE1141',29.75,'W'],IND:['Indiana','Pacers','IND','#002D62',39.76,'E'],
+LAC:['LA','Clippers','LAC','#C8102E',33.94,'W'],LAL:['Los Angeles','Lakers','LAL','#552583',34.04,'W'],MEM:['Memphis','Grizzlies','MEM','#5D76A9',35.14,'W'],
+MIA:['Miami','Heat','MIA','#98002E',25.78,'E'],MIL:['Milwaukee','Bucks','MIL','#00471B',43.04,'E'],MIN:['Minnesota','Timberwolves','MIN','#236192',44.98,'W'],
+NOP:['New Orleans','Pelicans','NOP','#85714D',29.95,'W'],NYK:['New York','Knicks','NYK','#F58426',40.75,'E'],OKC:['Oklahoma City','Thunder','OKC','#007AC1',35.46,'W'],
+ORL:['Orlando','Magic','ORL','#0077C0',28.54,'E'],PHI:['Philadelphia','76ers','PHI','#006BB6',39.90,'E'],PHO:['Phoenix','Suns','PHX','#E56020',33.45,'W'],
+POR:['Portland','Trail Blazers','POR','#E03A3E',45.53,'W'],SAC:['Sacramento','Kings','SAC','#5A2D81',38.58,'W'],SAS:['San Antonio','Spurs','SAS','#6F7173',29.43,'W'],
+TOR:['Toronto','Raptors','TOR','#B4002A',43.64,'E'],UTA:['Utah','Jazz','UTA','#3E2680',40.77,'W'],WAS:['Washington','Wizards','WAS','#002B5C',38.90,'E']};
+const T=k=>TEAMS[k];
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const svg=$('viz'),tip=$('tip'),sel=$('season'),q=$('q'),sugg=$('sugg'),box=$('box'),stats=$('stats');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let DATA,HEADS={},year,iso=[],view=null,base=null,geo=null;
+const store={get(k){try{return JSON.parse(localStorage.getItem('nbamoves:'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('nbamoves:'+k,JSON.stringify(v))}catch(e){}}};
+
+function initials(n){const p=n.split(' ');const suf=/^(Jr\.|Sr\.|II|III|IV)$/;let last=p.slice(1).join(' ');if(p.length>2&&suf.test(p[p.length-1]))last=p.slice(1,-1).join(' ');return p[0][0]+'. '+last}
+
+async function boot(){
+  const r=await fetch('data.json');DATA=await r.json();
+  const yrs=Object.keys(DATA.seasons).sort();
+  sel.innerHTML=yrs.slice().reverse().map(y=>`<option value="${esc(y)}">${esc(DATA.seasons[y].season)}${y==yrs[yrs.length-1]&&DATA.seasons[y].partial?' (in progress)':''}</option>`).join('');
+  year=store.get('year');if(!DATA.seasons[year])year=yrs[yrs.length-1];sel.value=year;
+  iso=(store.get('iso')||[]).filter(k=>TEAMS[k]);
+  $('load').textContent='Loading headshots…';
+  const H=DATA.heads;
+  if(!H.idx){for(const [id,n] of Object.entries(H.nid||{}))if(n)HEADS[id]=`https://cdn.nba.com/headshots/nba/latest/260x190/${encodeURIComponent(n)}.png`;$('load').remove();chips();render();return}
+  const sheets=await Promise.all(Array.from({length:H.sheets},(_,i)=>new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=`heads${i}.webp`})));
+  const cv=document.createElement('canvas');cv.width=H.tw;cv.height=H.th;const cx=cv.getContext('2d');
+  for(const [id,[s,c,rw]] of Object.entries(H.idx)){if(!sheets[s])continue;cx.clearRect(0,0,H.tw,H.th);cx.drawImage(sheets[s],c*H.tw,rw*H.th,H.tw,H.th,0,0,H.tw,H.th);HEADS[id]=cv.toDataURL('image/webp',.9)}
+  $('load').remove();chips();render();
+}
+
+function visible(){
+  const P=DATA.seasons[year].players;
+  if(!iso.length)return P;
+  return P.filter(p=>iso.includes(p.t)||(p.s=='moved'&&iso.includes(p.pt)));
+}
+
+function layout(P){
+  const cur={},gh={};
+  for(const p of P){(cur[p.t]??=[]).push(p);if(p.s=='moved')(gh[p.pt]??=[]).push(p)}
+  const teams=[...new Set([...Object.keys(cur),...Object.keys(gh)])];
+  const sides={W:teams.filter(k=>T(k)[5]=='W').sort((a,b)=>T(b)[4]-T(a)[4]),E:teams.filter(k=>T(k)[5]=='E').sort((a,b)=>T(b)[4]-T(a)[4])};
+  const R=400,M=.09,span=Math.PI-2*M,GAP=.7;
+  let best=null;
+  for(const k of [1,2,3]){
+    const cols=t=>Math.max(Math.ceil((cur[t]?.length||0)/k),Math.ceil((gh[t]?.length||0)/k),1);
+    const tot=s=>sides[s].reduce((a,t)=>a+cols(t),0)+GAP*Math.max(0,sides[s].length-1);
+    const a=span/Math.max(tot('W'),tot('E'),4);
+    const d=Math.min(a*R*.94,R*.34/k,64);
+    if(!best||d>best.d*1.08)best={k,a,d,cols};
+  }
+  const {k,a,d,cols}=best,pos={},segs=[];
+  const ringW=k*d*1.04,Rg=R-ringW-d*.55-14,dg=Math.min(d*.86,a*Rg*.92);
+  for(const s of ['W','E']){
+    const list=sides[s];if(!list.length)continue;
+    const tot=list.reduce((x,t)=>x+cols(t),0)+GAP*(list.length-1);
+    let th0=M+(span-tot*a)/2;
+    for(const t of list){
+      const c=cols(t),w=c*a;
+      const ang=i=>{const v=th0+(i+.5)*a;return s=='E'?v:2*Math.PI-v};
+      (cur[t]||[]).sort((x,y)=>y.mpg-x.mpg).forEach((p,i)=>{const th=ang(Math.floor(i/k)),r=R-(i%k)*d*1.04-d/2;pos['c'+p.id]={x:r*Math.sin(th),y:-r*Math.cos(th),th,r,p,t}});
+      (gh[t]||[]).sort((x,y)=>y.mpg-x.mpg).forEach((p,i)=>{const th=ang(Math.floor(i/k)),r=Rg-(i%k)*dg*1.08-dg/2;pos['g'+p.id]={x:r*Math.sin(th),y:-r*Math.cos(th),th,r,p,t}});
+      const a0=s=='E'?th0:2*Math.PI-th0-w,a1=a0+w;
+      segs.push({t,a0,a1});
+      th0+=w+GAP*a;
+    }
+  }
+  return {R,d,dg,k,Rg,pos,segs,cur,gh};
+}
+
+const pt=(r,th)=>[r*Math.sin(th),-r*Math.cos(th)];
+const f=n=>n.toFixed(1);
+function arcPath(r,a0,a1){const [x0,y0]=pt(r,a0),[x1,y1]=pt(r,a1);return `M${f(x0)},${f(y0)}A${r},${r} 0 ${a1-a0>Math.PI?1:0} 1 ${f(x1)},${f(y1)}`}
+
+function render(){
+  const P=visible();geo=layout(P);const {R,d,dg,pos,segs}=geo;
+  const band=Math.max(12,Math.min(26,d*.42)),Rb=R+6+band/2;
+  const fs=Math.min(d*.36,24),lab=Rb+band/2+8,ext=lab+fs*7.5;
+  base=[-ext,-ext,ext*2,ext*2];view=base.slice();
+  let h=`<defs><clipPath id="cc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath><filter id="gray"><feColorMatrix type="saturate" values="0"/></filter></defs>`;
+  h+=`<text class="side" x="${-ext*.97}" y="${-ext*.9}" font-size="${ext*.05}">West</text><text class="side" x="${ext*.97}" y="${-ext*.9}" font-size="${ext*.05}" text-anchor="end">East</text>`;
+  // team bands
+  h+='<g class="band">';
+  for(const s of segs){
+    const tm=T(s.t),mid=(s.a0+s.a1)/2,flip=Math.cos(mid)<0;
+    const id='bp'+s.t;const r=Rb;
+    const tp=flip?arcPath(r,s.a1,s.a0).replace(/ 1 ([-\d.]+,[-\d.]+)$/,' 0 $1'):arcPath(r,s.a0,s.a1);
+    const len=r*(s.a1-s.a0),lbl=len>band*4.2?tm[1]:tm[2];
+    h+=`<path d="${arcPath(r,s.a0,s.a1)}" stroke="${tm[3]}" stroke-width="${band}" fill="none" data-team="${s.t}"><title>${esc(tm[0]+' '+tm[1])}</title></path>`;
+    h+=`<path id="${id}" d="${tp}" fill="none" stroke="none"/>`;
+    if(len>band*1.9)h+=`<text font-size="${f(band*.62)}" dy="${f(band*.22)}"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(lbl)}</textPath></text>`;
+  }
+  h+='</g><g id="arrs">';
+  for(const p of P){
+    if(p.s!='moved')continue;
+    const g=pos['g'+p.id],c=pos['c'+p.id];if(!g||!c)continue;
+    const ux=c.x/c.r,uy=c.y/c.r;
+    const ex=c.x-ux*(d/2+2),ey=c.y-uy*(d/2+2);
+    const sx=g.x+(g.x/g.r)*0,sy=g.y;
+    const mx=(sx+ex)/2*.35,my=(sy+ey)/2*.35;
+    const tx=ex-mx,ty=ey-my,tl=Math.hypot(tx,ty)||1,hx=tx/tl,hy=ty/tl,ah=Math.max(5,d*.2);
+    const bx=ex-hx*ah,by=ey-hy*ah,col=T(p.t)[3];
+    h+=`<g class="arr" data-id="${esc(p.id)}"><path d="M${f(sx)},${f(sy)}Q${f(mx)},${f(my)} ${f(bx)},${f(by)}" stroke="${col}" stroke-width="${f(Math.max(1.2,d*.05))}" fill="none" opacity=".6"/><path d="M${f(ex)},${f(ey)}L${f(bx-hy*ah*.55)},${f(by+hx*ah*.55)}L${f(bx+hy*ah*.55)},${f(by-hx*ah*.55)}Z" fill="${col}"/></g>`;
+  }
+  h+='</g><g id="nodes">';
+  const node=(n,size,ghost)=>{const p=n.p,tm=T(n.t),img=HEADS[p.id];const s2=size/2;
+    return `<g class="node${ghost?' ghost':''}" data-id="${esc(p.id)}" data-k="${ghost?'g':'c'}" transform="translate(${f(n.x)},${f(n.y)})"><circle r="${f(s2)}" fill="${ghost?'#9a9a9a':tm[3]}" fill-opacity="${ghost?.35:.18}"/>${img?`<image href="${img}" x="${f(-s2)}" y="${f(-s2)}" width="${f(size)}" height="${f(size)}" preserveAspectRatio="xMidYMin slice" clip-path="url(#cc)"${ghost?' filter="url(#gray)"':''}/>`:''}<circle r="${f(s2)}" fill="none" stroke="${ghost?'#8a8a8a':tm[3]}" stroke-width="${f(Math.max(1.2,size*.07))}"/>${p.s=='rookie'&&!ghost?`<g transform="translate(${f(s2*.72)},${f(-s2*.72)})"><circle r="${f(size*.17)}" fill="var(--ink)"/><text text-anchor="middle" dy="${f(size*.075)}" font-size="${f(size*.22)}" font-weight="800" fill="var(--bg)">R</text></g>`:''}</g>`};
+  for(const [k,n] of Object.entries(pos))if(k[0]=='g')h+=node(n,dg,true);
+  for(const [k,n] of Object.entries(pos))if(k[0]=='c')h+=node(n,d,false);
+  h+='</g><g class="lbl" id="lbls">';
+  for(const [k,n] of Object.entries(pos)){
+    if(k[0]!='c')continue;const p=n.p;
+    let deg=n.th*180/Math.PI-90;const left=n.th>Math.PI;if(left)deg+=180;
+    const [x,y]=pt(lab,n.th+(n.r<R-d?0:0));
+    const offs=(R-d/2-n.r)/Math.max(1,geo.k);
+    h+=`<g data-id="${esc(p.id)}" transform="translate(${f(x)},${f(y)}) rotate(${f(deg)})"><text font-size="${f(fs)}" font-weight="700" text-anchor="${left?'end':'start'}" dy="${f(-fs*.12+offs*0)}">${esc(initials(p.n))}</text><text class="ps" font-size="${f(fs*.82)}" text-anchor="${left?'end':'start'}" dy="${f(fs*.92)}">${esc(p.pos)}${p.num?' · #'+esc(p.num):''}</text></g>`;
+  }
+  h+='</g>';
+  svg.innerHTML=h;
+  if(geo.k>1)$('lbls').remove();
+  geo.fs=fs;applyView();summary(P);
+}
+
+function summary(P){
+  const S=DATA.seasons[year];
+  const moved=P.filter(p=>p.s=='moved'),rk=P.filter(p=>p.s=='rookie');
+  let h='';
+  if(iso.length){
+    const arr=P.filter(p=>iso.includes(p.t)&&p.s=='moved'),dep=P.filter(p=>p.s=='moved'&&iso.includes(p.pt)&&!iso.includes(p.t));
+    h=`<span><strong>${arr.length}</strong>arrived</span><span><strong>${dep.length}</strong>left</span><span><strong>${P.filter(p=>iso.includes(p.t)&&p.s=='same').length}</strong>stayed</span>`;
+  }else h=`<span><strong>${moved.length}</strong>of ${P.length} changed teams</span><span><strong>${rk.length}</strong>rookies</span>`;
+  stats.innerHTML=h+(S.partial?`<span>Season in progress: ${esc(S.asof)}</span>`:'');
+}
+
+function applyView(){
+  svg.setAttribute('viewBox',view.map(v=>v.toFixed(1)).join(' '));
+  const px=Math.min(svg.clientWidth,svg.clientHeight)/view[2];
+  svg.dataset.lbl=geo&&geo.fs*px>=8?'on':'off';
+}
+new ResizeObserver(()=>geo&&applyView()).observe(svg);
+
+// zoom & pan
+function zoomAt(fac,cx,cy){const nw=Math.min(base[2]*1.2,Math.max(base[2]/10,view[2]*fac));const k=nw/view[2];view=[cx-(cx-view[0])*k,cy-(cy-view[1])*k,nw,nw];applyView()}
+function toSvg(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=toSvg(e);zoomAt(Math.exp(e.deltaY*.0015),p.x,p.y)},{passive:false});
+const ptrs=new Map();let pinch=0,moved=0;
+svg.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(ptrs.size==2){const [a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
+svg.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)){hover(e);return}
+  const old=ptrs.get(e.pointerId);const dx=e.clientX-old.x,dy=e.clientY-old.y;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size==2){const [a,b]=[...ptrs.values()];const dd=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){const m=toSvg({clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2});zoomAt(pinch/dd,m.x,m.y)}pinch=dd;return}
+  moved+=Math.abs(dx)+Math.abs(dy);if(moved<4)return;
+  if(!svg.hasPointerCapture(e.pointerId))svg.setPointerCapture(e.pointerId);
+  svg.classList.add('drag');tip.style.display='none';
+  const s=view[2]/Math.min(svg.clientWidth,svg.clientHeight);view[0]-=dx*s;view[1]-=dy*s;applyView();
+});
+const up=e=>{ptrs.delete(e.pointerId);pinch=0;svg.classList.remove('drag')};
+svg.addEventListener('pointerup',e=>{const was=moved;up(e);if(was<4)click(e)});
+svg.addEventListener('pointercancel',up);
+svg.addEventListener('pointerleave',()=>{clearHi();tip.style.display='none'});
+$('zin').onclick=()=>zoomAt(.7,view[0]+view[2]/2,view[1]+view[3]/2);
+$('zout').onclick=()=>zoomAt(1/.7,view[0]+view[2]/2,view[1]+view[3]/2);
+$('zr').onclick=()=>{view=base.slice();applyView()};
+
+function clearHi(){svg.classList.remove('dim');svg.querySelectorAll('.on').forEach(n=>n.classList.remove('on'))}
+function hover(e){
+  const n=e.target.closest('.node');clearHi();
+  if(!n){tip.style.display='none';return}
+  const id=n.dataset.id;svg.classList.add('dim');
+  svg.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach(x=>x.classList.add('on'));
+  const p=DATA.seasons[year].players.find(x=>x.id==id),tm=T(p.t);
+  const from=p.s=='moved'?`From ${T(p.pt)[0]} ${T(p.pt)[1]}`:p.s=='same'?`Also with ${tm[1]} last season`:p.s=='rookie'?'Rookie':'No NBA games last season';
+  tip.innerHTML=`<h3>${esc(p.n)}</h3><p style="color:${tm[3]};font-weight:700">${esc(tm[0]+' '+tm[1])}</p><p>${esc(p.pos)}${p.num?' · #'+esc(p.num):''} · ${esc(p.mpg.toFixed(1))} min in ${esc(p.g)} games</p><p>${esc(from)}</p>${p.via?`<p style="color:var(--mute)">Played for ${esc(p.via.map(v=>T(v)?.[2]||v).join(', '))} this season</p>`:''}`;
+  tip.style.display='block';
+  const mb=$('main').getBoundingClientRect();let x=e.clientX-mb.left+14,y=e.clientY-mb.top+14;
+  if(x+270>mb.width)x-=290;if(y+150>mb.height)y-=170;tip.style.left=x+'px';tip.style.top=y+'px';
+}
+function click(e){
+  const b=e.target.closest('[data-team]');if(b){toggle(b.dataset.team);return}
+  const n=e.target.closest('.node');if(n){hover(e)}
+}
+
+// search
+const all=Object.keys(TEAMS);let hi=0,matches=[];
+function chips(){
+  box.querySelectorAll('.chip').forEach(c=>c.remove());
+  for(const k of iso){const c=document.createElement('span');c.className='chip';c.style.background=T(k)[3];c.innerHTML=`${esc(T(k)[2])}<b role="button" tabindex="0" aria-label="Remove ${esc(T(k)[1])}">×</b>`;c.querySelector('b').onclick=()=>toggle(k);c.querySelector('b').onkeydown=e=>{if(e.key=='Enter')toggle(k)};box.insertBefore(c,q)}
+  q.placeholder=iso.length?'Add another team…':'Isolate teams: type Lakers, BOS, Miami…';
+  store.set('iso',iso);
+}
+function toggle(k){iso=iso.includes(k)?iso.filter(x=>x!=k):[...iso,k];chips();render()}
+function suggest(){
+  const s=q.value.trim().toLowerCase();
+  if(!s){sugg.style.display='none';return}
+  matches=all.filter(k=>{const t=T(k);return [k,t[2],t[0],t[1],t[0]+' '+t[1]].some(v=>v.toLowerCase().includes(s))}).filter(k=>!iso.includes(k)).sort((a,b)=>T(a)[1].localeCompare(T(b)[1]));
+  hi=0;
+  sugg.innerHTML=matches.map((k,i)=>`<div role="option" data-k="${k}" aria-selected="${i==hi}"><span class="sw" style="background:${T(k)[3]}"></span>${esc(T(k)[0]+' '+T(k)[1])}<span style="margin-left:auto;color:var(--mute)">${T(k)[5]=='W'?'West':'East'}</span></div>`).join('')||'<div style="color:var(--mute)">No team matches</div>';
+  sugg.style.display='block';
+}
+q.addEventListener('input',suggest);
+q.addEventListener('keydown',e=>{
+  if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();hi=(hi+(e.key=='ArrowDown'?1:-1)+matches.length)%Math.max(1,matches.length);sugg.querySelectorAll('[role=option]').forEach((d,i)=>d.setAttribute('aria-selected',i==hi))}
+  else if(e.key=='Enter'&&matches[hi]){toggle(matches[hi]);q.value='';suggest()}
+  else if(e.key=='Backspace'&&!q.value&&iso.length)toggle(iso[iso.length-1]);
+  else if(e.key=='Escape'){q.value='';suggest()}
+});
+sugg.addEventListener('pointerdown',e=>{const d=e.target.closest('[data-k]');if(d){e.preventDefault();toggle(d.dataset.k);q.value='';suggest();q.focus()}});
+q.addEventListener('blur',()=>setTimeout(()=>sugg.style.display='none',100));
+
+// season
+function setYear(y){if(!DATA.seasons[y])return;year=y;sel.value=y;store.set('year',y);render()}
+sel.onchange=()=>setYear(sel.value);
+const step=d=>{const ys=Object.keys(DATA.seasons).sort();const i=ys.indexOf(year)+d;if(ys[i])setYear(ys[i])};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
+
+boot().catch(e=>{$('load').textContent='Could not load the player data.';console.error(e)});
+}
+</script>
+</body>
+</html>
