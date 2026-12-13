@@ -9,25 +9,25 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#e2e2e2,#2a2a2a);--panel:light-dark(#f4f4f4,#1a1a1a);--red:#e4002b}
+:root{--h:48px;color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#e2e2e2,#2a2a2a);--panel:light-dark(#f4f4f4,#1a1a1a);--red:#e4002b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-header{border-top:6px solid var(--ink);padding:12px max(16px,2vw) 10px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:end;border-bottom:1px solid var(--line)}
-h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.01em}
-.sub{color:var(--mute);font-size:14px;margin:2px 0 0}
+header{border-top:6px solid var(--ink);padding:12px max(16px,2vw) 10px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:var(--h);height:var(--h);white-space:nowrap;margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.01em}
 .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px}
+header button,header select,.box{height:var(--h);min-height:var(--h)}
 button{min-width:44px;cursor:pointer;padding:0 12px;font-weight:700}
 button:hover{border-color:var(--ink)}
-select{padding:0 10px;font-weight:700;font-stretch:112%;font-size:18px}
+select{appearance:none;-webkit-appearance:none;padding:0 36px 0 14px;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;font-weight:700;font-stretch:112%;font-size:18px}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .search{position:relative;flex:1 1 300px;max-width:520px}
-.box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 6px;min-height:44px}
+.box{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 6px;min-height:44px}
 .box:focus-within{border-color:var(--ink)}
-.box input{border:0;background:none;min-height:34px;flex:1 1 140px;padding:0 4px;outline:none}
-.chip{display:inline-flex;align-items:center;gap:4px;color:#fff;border-radius:6px;padding:2px 4px 2px 9px;font-size:14px;font-weight:700;min-height:32px;border:0}
+.box input{border:0;background:none;min-height:34px;height:34px;flex:1 1 140px;padding:0 4px;outline:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:4px;color:#fff;border-radius:6px;padding:2px 4px 2px 9px;font-size:14px;font-weight:700;min-height:32px;border:0}
 .chip b{font-weight:400;font-size:18px;line-height:1;padding:0 5px;cursor:pointer}
 .sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003;z-index:5;max-height:320px;overflow:auto;display:none}
 .sugg div{padding:10px 12px;display:flex;gap:10px;align-items:center;cursor:pointer}
@@ -75,7 +75,6 @@ svg[data-lbl=off] .lbl{display:none}
 <header>
   <div>
     <h1>NBA roster moves</h1>
-    <p class="sub">Rotation players this season, with an arrow from last season's team</p>
   </div>
   <div class="ctl">
     <button id="prev" aria-label="Previous season">‹</button>
@@ -91,7 +90,7 @@ svg[data-lbl=off] .lbl{display:none}
 <main id="main">
   <svg id="viz" role="img" aria-label="Circle of NBA rotation players by team with arrows from last season's team"></svg>
   <div id="load">Loading players…</div>
-  <div class="key"><svg width="44" height="18" viewBox="0 0 44 18"><circle cx="9" cy="9" r="7" fill="#999" opacity=".5"/><path d="M17 9H36" stroke="currentColor" stroke-width="2"/><path d="M35 4l7 5-7 5z" fill="currentColor"/></svg> Gray ghost = last season's team. Data: Basketball-Reference; photos: NBA.com. Rotation = 18+ minutes a game in 35%+ of games, up to 10 per team. Search or click a team band to see names; hover a face for details and team history.</div>
+  <div class="key"><svg width="44" height="18" viewBox="0 0 44 18"><circle cx="9" cy="9" r="7" fill="#999" opacity=".5"/><path d="M17 9H36" stroke="currentColor" stroke-width="2"/><path d="M35 4l7 5-7 5z" fill="currentColor"/></svg> Rotation players this season, with an arrow from last season's team. Gray ghost = last season's team. Data: Basketball-Reference; photos: NBA.com. Rotation = 18+ minutes a game in 35%+ of games, up to 10 per team. Search or click a team band to see names; hover a face for details and team history.</div>
   <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zr" aria-label="Reset view">⟲</button></div>
   <div id="tip"></div>
 </main>
