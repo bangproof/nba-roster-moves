@@ -77,3 +77,7 @@ for y in years:
         out[y] = {'season': f'{y-1}-{str(y)[2:]}', 'maxg': maxg, 'gmin': gmin, 'players': players}
     print(y, len(players), 'moved', sum(p['s'] == 'moved' for p in players), 'nonum', sum(not p['num'] for p in players), file=sys.stderr)
 json.dump(out, open('./seasons.json', 'w'))
+# team history for every player shown: one entry per season (2015..2027), teams joined by '>' for mid-season moves
+ids = {p['id'] for s in out.values() for p in s['players']}
+hist = {i: [('>'.join(L[y][i]['teams']) if i in L[y] else '') for y in years] for i in ids}
+json.dump({'first': years[0], 'h': hist}, open('./hist.json', 'w'), separators=(',', ':'))
