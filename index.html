@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NBA roster moves</title>
-<meta name="claude:search" content="An interactive circle of every NBA team's rotation players for a chosen season, with arrows from the team each player was on the season before. Western teams sit on the left, Eastern teams on the right, each player shown by headshot with initial, last name, position and number. Pick a season and search for teams to isolate their arrivals and departures, like a chord diagram of player movement.">
+<meta name="claude:search" content="An interactive circle of every NBA team's rotation players for a chosen season, with arrows from the team each player was on the season before. Western teams sit on the left, Eastern teams on the right, each player shown by headshot with initial, last name, position and number. Pick a season, search for teams to isolate their arrivals and departures, or search a player to find and highlight him, like a chord diagram of player movement.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
@@ -33,6 +33,12 @@ select{padding:0 10px;font-weight:700;font-stretch:112%;font-size:18px}
 .sugg div{padding:10px 12px;display:flex;gap:10px;align-items:center;cursor:pointer}
 .sugg div[aria-selected=true],.sugg div:hover{background:var(--panel)}
 .sw{width:14px;height:14px;border-radius:50%;flex:none}
+.av{width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:top;background:var(--panel);flex:none}
+.chip.pl{background:var(--red)}
+.node.hl>circle:last-of-type{stroke:var(--red);stroke-width:5px}
+.node.hl{opacity:1!important}.node.hl.ghost{opacity:.5!important}
+@media(prefers-reduced-motion:no-preference){.node.hl:not(.ghost)>circle:last-of-type{animation:pulse 1.4s ease-in-out infinite}}
+@keyframes pulse{50%{stroke-width:10px}}
 .stats{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:var(--mute)}
 .stats strong{font-size:28px;color:var(--ink);font-weight:800;font-stretch:112%;margin-right:4px}
 main{position:relative;flex:1;min-height:0}
@@ -57,7 +63,7 @@ svg[data-lbl=off] .lbl{display:none}
 .band text{fill:#fff;font-weight:800;font-stretch:112%;pointer-events:none}
 .band path{cursor:pointer}
 .node{cursor:pointer}
-.dim .node,.dim .arr,.dim .lbl{opacity:.12}
+.dim .node,.dim .arr,.dim .lbl>g{opacity:.12}
 .dim .on{opacity:1!important}
 .dim .ghost.on{opacity:.5!important}
 .ghost{opacity:.5}
@@ -77,7 +83,7 @@ svg[data-lbl=off] .lbl{display:none}
     <button id="next" aria-label="Next season">›</button>
   </div>
   <div class="search">
-    <div class="box" id="box"><input id="q" type="search" placeholder="Isolate teams: type Lakers, BOS, Miami…" autocomplete="off" aria-label="Search teams"></div>
+    <div class="box" id="box"><input id="q" type="search" placeholder="Find a team or player: Lakers, BOS, Jaylen Brown…" autocomplete="off" aria-label="Search teams or players"></div>
     <div class="sugg" id="sugg" role="listbox"></div>
   </div>
   <div class="stats" id="stats"></div>
@@ -107,9 +113,10 @@ const NS='http://www.w3.org/2000/svg';
 const $=id=>document.getElementById(id);
 const svg=$('viz'),tip=$('tip'),sel=$('season'),q=$('q'),sugg=$('sugg'),box=$('box'),stats=$('stats');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let DATA,HEADS={},year,iso=[],view=null,base=null,geo=null;
+let DATA,HEADS={},PL={},hl=null,year,iso=[],view=null,base=null,geo=null;
 const store={get(k){try{return JSON.parse(localStorage.getItem('nbamoves:'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('nbamoves:'+k,JSON.stringify(v))}catch(e){}}};
 
+const fold=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function initials(n){const p=n.split(' ');const suf=/^(Jr\.|Sr\.|II|III|IV)$/;let last=p.slice(1).join(' ');if(p.length>2&&suf.test(p[p.length-1]))last=p.slice(1,-1).join(' ');return p[0][0]+'. '+last}
 
 async function boot(){
@@ -118,6 +125,7 @@ async function boot(){
   sel.innerHTML=yrs.slice().reverse().map(y=>`<option value="${esc(y)}">${esc(DATA.seasons[y].season)}${y==yrs[yrs.length-1]&&DATA.seasons[y].partial?' (in progress)':''}</option>`).join('');
   year=store.get('year');if(!DATA.seasons[year])year=yrs[yrs.length-1];sel.value=year;
   iso=(store.get('iso')||[]).filter(k=>TEAMS[k]);
+  for(const y of yrs)for(const p of DATA.seasons[y].players){const e=PL[p.id]??={n:p.n,k:fold(p.n),ys:[]};e.ys.push(y)}
   $('load').textContent='Loading headshots…';
   const H=DATA.heads;
   if(!H.idx){for(const [id,n] of Object.entries(H.nid||{}))if(n)HEADS[id]=`https://cdn.nba.com/headshots/nba/latest/260x190/${encodeURIComponent(n)}.png`;$('load').remove();chips();render();return}
@@ -216,7 +224,7 @@ function render(){
   h+='</g>';
   svg.innerHTML=h;
   if(geo.k>1)$('lbls').remove();
-  geo.fs=fs;applyView();summary(P);
+  geo.fs=fs;applyView();summary(P);pin();
 }
 
 function summary(P){
@@ -255,22 +263,30 @@ svg.addEventListener('pointermove',e=>{
 const up=e=>{ptrs.delete(e.pointerId);pinch=0;svg.classList.remove('drag')};
 svg.addEventListener('pointerup',e=>{const was=moved;up(e);if(was<4)click(e)});
 svg.addEventListener('pointercancel',up);
-svg.addEventListener('pointerleave',()=>{clearHi();tip.style.display='none'});
+svg.addEventListener('pointerleave',pin);
 $('zin').onclick=()=>zoomAt(.7,view[0]+view[2]/2,view[1]+view[3]/2);
 $('zout').onclick=()=>zoomAt(1/.7,view[0]+view[2]/2,view[1]+view[3]/2);
 $('zr').onclick=()=>{view=base.slice();applyView()};
 
-function clearHi(){svg.classList.remove('dim');svg.querySelectorAll('.on').forEach(n=>n.classList.remove('on'))}
+function clearHi(){svg.classList.remove('dim');svg.querySelectorAll('.on,.hl').forEach(n=>n.classList.remove('on','hl'));if(hl)svg.querySelectorAll(`.node[data-id="${CSS.escape(hl)}"]`).forEach(x=>x.classList.add('hl'))}
 function hover(e){
-  const n=e.target.closest('.node');clearHi();
-  if(!n){tip.style.display='none';return}
-  const id=n.dataset.id;svg.classList.add('dim');
-  svg.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach(x=>x.classList.add('on'));
+  const n=e.target.closest('.node');
+  if(!n){pin();return}
+  showTip(n.dataset.id,e.clientX,e.clientY);
+}
+function mark(id){clearHi();svg.classList.add('dim');svg.querySelectorAll(`[data-id="${CSS.escape(id)}"]`).forEach(x=>x.classList.add('on'))}
+function pin(){
+  clearHi();tip.style.display='none';
+  const n=hl&&svg.querySelector(`.node[data-k="c"][data-id="${CSS.escape(hl)}"]`);if(!n)return;
+  const r=n.getBoundingClientRect();showTip(hl,r.right,r.top+r.height/2);
+}
+function showTip(id,cx,cy){
+  mark(id);
   const p=DATA.seasons[year].players.find(x=>x.id==id),tm=T(p.t);
   const from=p.s=='moved'?`From ${T(p.pt)[0]} ${T(p.pt)[1]}`:p.s=='same'?`Also with ${tm[1]} last season`:p.s=='rookie'?'Rookie':'No NBA games last season';
   tip.innerHTML=`<h3>${esc(p.n)}</h3><p style="color:${tm[3]};font-weight:700">${esc(tm[0]+' '+tm[1])}</p><p>${esc(p.pos)}${p.num?' · #'+esc(p.num):''} · ${esc(p.mpg.toFixed(1))} min in ${esc(p.g)} games</p><p>${esc(from)}</p>`+history(p.id);
   tip.style.display='block';
-  const mb=$('main').getBoundingClientRect();let x=e.clientX-mb.left+14,y=e.clientY-mb.top+14;
+  const mb=$('main').getBoundingClientRect();let x=cx-mb.left+14,y=cy-mb.top+14;
   const tw=tip.offsetWidth,th=tip.offsetHeight;if(x+tw>mb.width)x=Math.max(4,x-tw-28);if(y+th>mb.height)y=Math.max(4,mb.height-th-4);tip.style.left=x+'px';tip.style.top=y+'px';
 }
 const ab=k=>T(k)?.[2]||k;
@@ -297,26 +313,38 @@ const all=Object.keys(TEAMS);let hi=0,matches=[];
 function chips(){
   box.querySelectorAll('.chip').forEach(c=>c.remove());
   for(const k of iso){const c=document.createElement('span');c.className='chip';c.style.background=T(k)[3];c.innerHTML=`${esc(T(k)[2])}<b role="button" tabindex="0" aria-label="Remove ${esc(T(k)[1])}">×</b>`;c.querySelector('b').onclick=()=>toggle(k);c.querySelector('b').onkeydown=e=>{if(e.key=='Enter')toggle(k)};box.insertBefore(c,q)}
-  q.placeholder=iso.length?'Add another team…':'Isolate teams: type Lakers, BOS, Miami…';
+  if(hl&&PL[hl]){const c=document.createElement('span');c.className='chip pl';c.innerHTML=`${esc(initials(PL[hl].n))}<b role="button" tabindex="0" aria-label="Clear player">×</b>`;c.querySelector('b').onclick=()=>pick(null);c.querySelector('b').onkeydown=e=>{if(e.key=='Enter')pick(null)};box.insertBefore(c,q)}
+  q.placeholder=iso.length||hl?'Add a team or player…':'Find a team or player: Lakers, BOS, Jaylen Brown…';
   store.set('iso',iso);
 }
+function pick(id){
+  hl=id;
+  if(id){const e=PL[id],y=e.ys[e.ys.length-1],p=DATA.seasons[y].players.find(x=>x.id==id);iso=[p.t];chips();setYear(y);view=base.slice();applyView();pin()}
+  else{chips();pin()}
+}
+function choose(m){m.p?pick(m.p):toggle(m.t);q.value='';suggest()}
 function toggle(k){iso=iso.includes(k)?iso.filter(x=>x!=k):[...iso,k];chips();render()}
 function suggest(){
-  const s=q.value.trim().toLowerCase();
+  const s=fold(q.value.trim());
   if(!s){sugg.style.display='none';return}
-  matches=all.filter(k=>{const t=T(k);return [k,t[2],t[0],t[1],t[0]+' '+t[1]].some(v=>v.toLowerCase().includes(s))}).filter(k=>!iso.includes(k)).sort((a,b)=>T(a)[1].localeCompare(T(b)[1]));
-  hi=0;
-  sugg.innerHTML=matches.map((k,i)=>`<div role="option" data-k="${k}" aria-selected="${i==hi}"><span class="sw" style="background:${T(k)[3]}"></span>${esc(T(k)[0]+' '+T(k)[1])}<span style="margin-left:auto;color:var(--mute)">${T(k)[5]=='W'?'West':'East'}</span></div>`).join('')||'<div style="color:var(--mute)">No team matches</div>';
+  const tm=all.filter(k=>{const t=T(k);return [k,t[2],t[0],t[1],t[0]+' '+t[1]].some(v=>v.toLowerCase().includes(s))}).filter(k=>!iso.includes(k)).sort((a,b)=>T(a)[1].localeCompare(T(b)[1]));
+  const pl=s.length<2?[]:Object.entries(PL).filter(([id,e])=>e.k.includes(s)).sort((a,b)=>(b[1].k.startsWith(s)||b[1].k.split(' ').some(w=>w.startsWith(s)))-(a[1].k.startsWith(s)||a[1].k.split(' ').some(w=>w.startsWith(s)))||b[1].ys.at(-1)-a[1].ys.at(-1)).slice(0,8);
+  matches=[...tm.map(t=>({t})),...pl.map(([p])=>({p}))];hi=0;
+  sugg.innerHTML=matches.map((m,i)=>{
+    if(m.t){const k=m.t;return `<div role="option" data-i="${i}" aria-selected="${i==hi}"><span class="sw" style="background:${T(k)[3]}"></span>${esc(T(k)[0]+' '+T(k)[1])}<span style="margin-left:auto;color:var(--mute)">${T(k)[5]=='W'?'West':'East'}</span></div>`}
+    const e=PL[m.p],y=e.ys.at(-1),p=DATA.seasons[y].players.find(x=>x.id==m.p);
+    return `<div role="option" data-i="${i}" aria-selected="${i==hi}">${HEADS[m.p]?`<img src="${esc(HEADS[m.p])}" alt="" class="av">`:`<span class="sw" style="background:${T(p.t)[3]}"></span>`}${esc(e.n)}<span style="margin-left:auto;color:var(--mute)">${esc(T(p.t)[2]+' · '+DATA.seasons[y].season)}</span></div>`}).join('')||'<div style="color:var(--mute)">No team or player matches</div>';
   sugg.style.display='block';
 }
 q.addEventListener('input',suggest);
 q.addEventListener('keydown',e=>{
   if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();hi=(hi+(e.key=='ArrowDown'?1:-1)+matches.length)%Math.max(1,matches.length);sugg.querySelectorAll('[role=option]').forEach((d,i)=>d.setAttribute('aria-selected',i==hi))}
-  else if(e.key=='Enter'&&matches[hi]){toggle(matches[hi]);q.value='';suggest()}
+  else if(e.key=='Enter'&&matches[hi])choose(matches[hi]);
+  else if(e.key=='Backspace'&&!q.value&&hl)pick(null);
   else if(e.key=='Backspace'&&!q.value&&iso.length)toggle(iso[iso.length-1]);
   else if(e.key=='Escape'){q.value='';suggest()}
 });
-sugg.addEventListener('pointerdown',e=>{const d=e.target.closest('[data-k]');if(d){e.preventDefault();toggle(d.dataset.k);q.value='';suggest();q.focus()}});
+sugg.addEventListener('pointerdown',e=>{const d=e.target.closest('[data-i]');if(d){e.preventDefault();choose(matches[+d.dataset.i]);q.focus()}});
 q.addEventListener('blur',()=>setTimeout(()=>sugg.style.display='none',100));
 
 // season
